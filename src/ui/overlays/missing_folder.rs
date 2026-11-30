@@ -54,17 +54,13 @@ impl App {
             | KeyCode::Right
             | KeyCode::Char('h')
             | KeyCode::Char('l') => pending.choose_focused = !pending.choose_focused,
-            KeyCode::Enter => {
+            KeyCode::Enter | KeyCode::Esc => {
                 let (idx, choose) = (pending.idx, pending.choose_focused);
                 self.pending_missing_folder = None;
                 self.mode = UiMode::Table;
-                if choose {
+                if choose && key.code == KeyCode::Enter {
                     self.open_change_folder_for_resume(idx);
                 }
-            }
-            KeyCode::Esc => {
-                self.pending_missing_folder = None;
-                self.mode = UiMode::Table;
             }
             _ => {}
         }

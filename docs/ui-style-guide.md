@@ -115,6 +115,10 @@ drives the current decision. Avoid using bold for every value.
 - The Attach dialog for a background session follows the delete dialog: action
   button left, Cancel right and focused by default, warning border. Blocks for
   live sessions use the shared message dialog (`show_message`, `Warn`).
+- The Folder Not Found dialog (resume with a missing folder) uses the same
+  layout and warning border, but `Choose Folder` is focused by default: it only
+  opens Change Folder, which has its own Cancel. The path wraps instead of
+  truncating. See [session-folder.md](./session-folder.md).
 - Bookmarked titles carry `♥ ` in the table and metadata grids. This prefix is
   display-only; clipboard text retains the original title. In the table the
   marker is bold even on an unselected or unfocused row, without changing the
