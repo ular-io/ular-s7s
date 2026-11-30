@@ -157,6 +157,12 @@ transcript. Verify both halves of "the list and the launch directory agree".
    session and that deleting such a session removes its record.
 5. Select an Antigravity session: the palette row must be dimmed, and triggering
    it must refuse with a reason instead of opening the dialog.
+   Resume a disposable Claude or Codex session whose folder was removed:
+   `Folder Not Found` must open with `Choose Folder` focused, Cancel and Esc
+   must change nothing, and Choose Folder must open `Change Folder` on the
+   nearest existing folder; saving must change the list column and resume the
+   session in the chosen folder. An Antigravity session with a removed folder
+   must show only the `Cannot Resume` alert.
 6. Run `session change-folder <ID> --to <DIR> --dry-run`: verify the full
    before/after paths and confirm the folder store is unchanged. A real write
    must be visible in `session show`, `session list`, and an open TUI after

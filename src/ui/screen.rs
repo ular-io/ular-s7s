@@ -53,19 +53,24 @@ impl App {
         self.status_msg = Some("Filters cleared".to_string());
     }
 
-    /// Requests resuming the targeted session. Triggers an alert instead of handover
-    /// if the project directory no longer exists (pre-flight check).
+    /// Requests resuming the targeted session. If the project directory no longer
+    /// exists (pre-flight check), asks for another folder instead of handing over;
+    /// an Antigravity session only gets an alert, since its folder cannot change.
     pub(crate) fn request_resume(&mut self, idx: usize) {
         let cwd = self.sessions[idx].cwd.clone();
         // Omit check if cwd is empty, as it runs without directory changes.
         if !cwd.as_os_str().is_empty() && !cwd.is_dir() {
+            if crate::session_folder::validate_agent(self.sessions[idx].agent).is_ok() {
+                self.open_missing_folder_prompt(idx);
+                return;
+            }
             self.show_message(
                 " Cannot Resume ",
                 vec![
                     "The project folder no longer exists:".to_string(),
                     cwd.to_string_lossy().into_owned(),
                     String::new(),
-                    "This session cannot be resumed.".to_string(),
+                    "Antigravity resumes a session only in its original folder.".to_string(),
                 ],
                 MessageKind::Error,
             );

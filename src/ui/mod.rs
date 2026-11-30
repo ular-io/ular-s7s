@@ -120,6 +120,8 @@ pub struct App {
     /// Target session index for the folder change, captured when the dialog
     /// opens so the main table cursor can move without affecting it.
     pub change_folder_target: Option<usize>,
+    /// Session whose resume found its folder gone (present when mode == MissingFolder).
+    pub pending_missing_folder: Option<overlays::missing_folder::PendingMissingFolder>,
     /// Active message dialog (present when mode == Message).
     pub message: Option<MessageDialog>,
     /// Target session index pending deletion.
@@ -292,6 +294,7 @@ impl App {
             rename_target: None,
             change_folder: None,
             change_folder_target: None,
+            pending_missing_folder: None,
             detail_show_tools: false,
             message: None,
             pending_delete: None,

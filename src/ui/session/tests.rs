@@ -250,14 +250,69 @@ fn number_key_filters_by_active_profile() {
 }
 
 #[test]
-fn resume_blocked_when_folder_missing_shows_message() {
+fn resume_with_a_missing_folder_asks_for_another_folder() {
     let mut app = app_with_cwd("/no/such/dir/s7s-xyz");
+
+    app.on_key_table(key(KeyCode::Enter, KeyModifiers::NONE));
+
+    assert!(app.resume_request.is_none());
+    assert_eq!(app.mode, UiMode::MissingFolder);
+    assert!(app.pending_missing_folder.as_ref().unwrap().choose_focused);
+
+    app.on_key_missing_folder(key(KeyCode::Esc, KeyModifiers::NONE));
+    assert_eq!(app.mode, UiMode::Table);
+    assert!(app.pending_missing_folder.is_none());
+    assert!(app.change_folder.is_none());
+}
+
+#[test]
+fn missing_folder_cancel_button_closes_without_the_folder_dialog() {
+    let mut app = app_with_cwd("/no/such/dir/s7s-xyz");
+    app.on_key_table(key(KeyCode::Enter, KeyModifiers::NONE));
+
+    app.on_key_missing_folder(key(KeyCode::Right, KeyModifiers::NONE));
+    app.on_key_missing_folder(key(KeyCode::Enter, KeyModifiers::NONE));
+
+    assert_eq!(app.mode, UiMode::Table);
+    assert!(app.change_folder.is_none());
+    assert!(app.resume_request.is_none());
+}
+
+#[test]
+fn missing_folder_choose_opens_change_folder_at_the_nearest_existing_folder() {
+    let existing = std::env::temp_dir();
+    let missing = existing.join("s7s-missing-xyz").join("project");
+    let mut app = app_with_cwd(&missing.to_string_lossy());
+    app.on_key_table(key(KeyCode::Enter, KeyModifiers::NONE));
+
+    app.on_key_missing_folder(key(KeyCode::Enter, KeyModifiers::NONE));
+
+    assert_eq!(app.mode, UiMode::ChangeFolder);
+    assert_eq!(app.change_folder_target, Some(0));
+    let state = app.change_folder.as_ref().expect("dialog");
+    assert!(state.resume_after);
+    assert_eq!(PathBuf::from(&state.input.value), existing);
+    assert!(state.input.select_all);
+}
+
+#[test]
+fn change_folder_from_the_palette_does_not_resume() {
+    let mut app = app_with_cwd("/tmp");
+    app.open_change_folder_at(0);
+    assert!(!app.change_folder.as_ref().expect("dialog").resume_after);
+}
+
+#[test]
+fn resume_with_a_missing_folder_is_only_an_alert_for_antigravity() {
+    let mut app = app_with_cwd("/no/such/dir/s7s-xyz");
+    app.sessions[0].agent = Agent::Antigravity;
 
     app.on_key_table(key(KeyCode::Enter, KeyModifiers::NONE));
 
     assert!(app.resume_request.is_none());
     assert_eq!(app.mode, UiMode::Message);
     assert!(app.message.is_some());
+    assert!(app.pending_missing_folder.is_none());
 }
 
 #[test]

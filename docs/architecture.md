@@ -126,6 +126,7 @@ discrete request fields drained by `runtime`.
 | Bookmark actions and title decoration | `ui/bookmarks.rs` |
 | Claude live-session status sweeps, markers, and live-session blocking | `ui/agent_status.rs` (CLI client: `agent_status.rs`) |
 | Attach/Cancel dialog for a background session | `ui/overlays/attach.rs` (handover: `runtime::handover::handover_attach`) |
+| Choose Folder/Cancel dialog for a resume whose folder is gone | `ui/overlays/missing_folder.rs` (continues in `ui/overlays/change_folder.rs`; see [session-folder.md](./session-folder.md)) |
 | Clipboard projections | `ui/copy.rs` |
 | Paste routing | `ui/paste.rs` |
 | Reusable input/modal/scroll/text primitives, Markdown body rendering | `ui/components/` |

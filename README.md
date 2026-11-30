@@ -242,7 +242,7 @@ listed. Press `ctrl+u` in a running TUI to reload CLI changes.
 
 ## Session Folder
 
-A session's folder is where s7s opens it: the list shows it, the folder filter groups by it, and resume runs the agent CLI there. It normally comes from the agent's own storage, and **Change Folder** in the `:` palette overrides it for one session — [Details](docs/session-folder.md).
+A session's folder is where s7s opens it: the list shows it, the folder filter groups by it, and resume runs the agent CLI there. It normally comes from the agent's own storage, and **Change Folder** in the `:` palette overrides it for one session. If the folder is gone when you resume a Claude or Codex session, s7s asks whether to choose another folder and resumes there; an Antigravity session cannot be re-pointed — [Details](docs/session-folder.md).
 
 - It changes **only where the session opens next time**. No file is moved and the stored transcript is never rewritten, so every absolute path in the past conversation keeps working.
 - The folder must already exist. Creating a project folder belongs to New Session.

@@ -34,6 +34,28 @@ Changed sessions are not marked in the list — that was an explicit decision, s
 the only way back is to set the original folder again. The original is never
 lost: it stays in the agent's own storage.
 
+## Resume with a missing folder
+
+Resume checks the folder before the handover (`App::request_resume`,
+`src/ui/screen.rs`). A session with no recorded folder skips the check.
+
+- **Claude / Codex**: the `Folder Not Found` dialog
+  (`src/ui/overlays/missing_folder.rs`) offers `Choose Folder` (focused) and
+  `Cancel`. Choose Folder opens `Change Folder` with the input set to the
+  nearest folder that still exists, so a moved or renamed project is a short
+  edit away and its siblings lead the pick list. Saving stores the override
+  exactly as the palette command does and then resumes the session there; the
+  live-session check still runs before the handover. Cancelling either dialog
+  changes nothing.
+- **Antigravity**: a `Cannot Resume` alert only. The conversation runs in the
+  folder it was created in, so there is no other folder to offer (see below).
+- The folder is not recreated. An empty folder at the old path would resume
+  without any file the conversation refers to. Creating a project folder
+  belongs to New Session.
+- Only the resumed session is re-pointed. Other sessions of the same missing
+  folder ask again on their own resume; `s7s session change-folder` re-points
+  several at once.
+
 ## CLI
 
 ```bash
@@ -83,7 +105,8 @@ The three CLIs do not agree on what a resumed session's folder is. Claude
 2.1.289 and codex-cli 0.160.0 were rechecked using disposable sessions, a CLI
 folder-change batch, and the s7s resume launcher with non-interactive agent
 templates: `pwd` followed the saved destination. The Antigravity behavior was
-verified separately against agy 1.2.8:
+verified separately against agy 1.2.8 and again against agy 1.5.20 (print mode,
+`--conversation <id>` from another folder, `pwd; ls -1`):
 
 | | resume by id from another folder | working directory after resume | does the session learn the folder changed |
 | --- | --- | --- | --- |
@@ -94,7 +117,11 @@ verified separately against agy 1.2.8:
 For Claude and Codex the launch directory wins, so an override is the session's
 real folder. For Antigravity the header and the trust prompt follow the launch
 directory but `pwd` still returns the original folder, so an override would only
-make the list disagree with where the work happens.
+make the list disagree with where the work happens. On agy 1.5.20, with the
+original folder deleted, the resumed conversation's shell commands fail with
+`<original folder>: no such directory`, and `--add-dir <launch folder>` does not
+change that. No agy flag re-points a saved conversation (`--project` and
+`--new-project` select a project, not a working directory).
 
 The same table is why no "the folder changed" prompt is injected into the
 session: Claude and Codex already announce it with the previous value, and

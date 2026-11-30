@@ -28,6 +28,8 @@ pub enum UiMode {
     DeleteConfirm,
     /// Attach/Cancel question for a Claude session held by Claude Code's daemon.
     AttachConfirm,
+    /// Choose Folder/Cancel question for a resume whose folder no longer exists.
+    MissingFolder,
     /// Session renaming modal.
     Rename,
     /// Session folder change dialog (palette-only `Change Folder`). Re-points

@@ -52,6 +52,8 @@ pub struct ChangeFolderState {
     pub focus: ChangeFolderFocus,
     pub ok_focused: bool,
     pub error: Option<String>,
+    /// Opened from a resume whose folder is gone: saving resumes the session.
+    pub resume_after: bool,
 }
 
 impl ChangeFolderState {
@@ -174,12 +176,29 @@ impl App {
             focus: ChangeFolderFocus::Input,
             ok_focused: true,
             error: None,
+            resume_after: false,
         };
         state.rank();
         self.change_folder = Some(state);
         self.change_folder_target = Some(idx);
         self.mode = UiMode::ChangeFolder;
         self.status_msg = None;
+    }
+
+    /// Opens the dialog for a resume whose folder is gone. The input starts at
+    /// the nearest folder that still exists, so a moved or renamed project is a
+    /// short edit away and its siblings lead the pick list.
+    pub(crate) fn open_change_folder_for_resume(&mut self, idx: usize) {
+        self.open_change_folder_at(idx);
+        let (Some(state), Some(session)) = (self.change_folder.as_mut(), self.sessions.get(idx))
+        else {
+            return;
+        };
+        if let Some(parent) = session.cwd.ancestors().find(|p| p.is_dir()) {
+            state.input = TextInput::selected(parent.to_string_lossy().into_owned());
+            state.rank();
+        }
+        state.resume_after = true;
     }
 
     pub(crate) fn cancel_change_folder(&mut self) {

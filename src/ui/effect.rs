@@ -254,11 +254,18 @@ impl App {
             &crate::config::session_workspaces_path(),
         ) {
             Ok(()) => {
-                self.change_folder = None;
+                let resume_after = self.change_folder.take().is_some_and(|s| s.resume_after);
                 self.change_folder_target = None;
                 self.mode = UiMode::Table;
                 self.refresh_sessions();
                 self.status_msg = Some(format!("Folder changed: {}", folder.display()));
+                if resume_after {
+                    // The rescan may have reordered the list.
+                    let key = super::refresh::SessionKey::of(&session);
+                    if let Some(idx) = self.sessions.iter().position(|s| key.matches(s)) {
+                        self.request_resume(idx);
+                    }
+                }
             }
             Err(err) => match self.change_folder.as_mut() {
                 Some(state) => state.error = Some(format!("Change failed: {err}")),

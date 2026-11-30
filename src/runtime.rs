@@ -429,6 +429,7 @@ fn dispatch_event(app: &mut App, ev: Event) {
                 UiMode::FolderModal => app.on_key_folder_modal(key),
                 UiMode::DeleteConfirm => app.on_key_delete_confirm(key),
                 UiMode::AttachConfirm => app.on_key_attach_confirm(key),
+                UiMode::MissingFolder => app.on_key_missing_folder(key),
                 UiMode::Rename => app.on_key_rename_modal(key),
                 UiMode::ProfileForm => app.on_key_profile_form(key),
                 UiMode::ProfileDeleteConfirm => app.on_key_profile_delete_confirm(key),

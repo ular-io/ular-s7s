@@ -71,6 +71,9 @@ pub fn draw(f: &mut Frame, app: &App) {
         UiMode::FolderModal => super::overlays::filters::draw_folder_modal(f, app),
         UiMode::DeleteConfirm => super::overlays::confirm::draw_delete_confirm(f, app),
         UiMode::AttachConfirm => super::overlays::attach::draw_attach_confirm(f, app),
+        UiMode::MissingFolder => {
+            super::overlays::missing_folder::draw_missing_folder_prompt(f, app)
+        }
         UiMode::Rename => super::overlays::confirm::draw_rename_modal(f, app),
         UiMode::ChangeFolder => super::overlays::change_folder::draw_change_folder_modal(f, app),
         UiMode::ProfileForm => super::profile::render::draw_profile_form(f, app),

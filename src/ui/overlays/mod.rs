@@ -32,6 +32,7 @@ pub(crate) mod confirm;
 pub(crate) mod filters;
 pub(crate) mod help;
 pub(crate) mod message;
+pub(crate) mod missing_folder;
 #[cfg(test)]
 mod tests;
 pub(crate) mod theme;

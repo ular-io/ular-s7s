@@ -32,6 +32,7 @@ impl App {
             | UiMode::AgentModal
             | UiMode::DeleteConfirm
             | UiMode::AttachConfirm
+            | UiMode::MissingFolder
             | UiMode::ProfileDeleteConfirm
             | UiMode::ProfileDirConfirm
             | UiMode::ProjectDirConfirm
