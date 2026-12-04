@@ -64,12 +64,13 @@ fn preview_without_profile_or_env_unchanged() {
 fn sanitize_agent_env_strips_child_session_and_forces_persistence() {
     let mut cmd = Command::new("/bin/sh");
     cmd.arg("-c")
-        .arg("printf '%s|%s' \"${CLAUDE_CODE_CHILD_SESSION:-unset}\" \"${CLAUDE_CODE_FORCE_SESSION_PERSISTENCE:-unset}\"");
-    // Replicate case where s7s is executed inside a Claude session.
+        .arg("printf '%s|%s|%s' \"${CLAUDE_CODE_CHILD_SESSION:-unset}\" \"${CLAUDE_JOB_DIR:-unset}\" \"${CLAUDE_CODE_FORCE_SESSION_PERSISTENCE:-unset}\"");
+    // Replicate case where s7s is executed inside a Claude session running as a job.
     cmd.env("CLAUDE_CODE_CHILD_SESSION", "1");
+    cmd.env("CLAUDE_JOB_DIR", "/tmp/jobs/0000");
     sanitize_agent_env(&mut cmd);
     let out = cmd.output().expect("spawn /bin/sh");
-    assert_eq!(String::from_utf8_lossy(&out.stdout), "unset|1");
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "unset|unset|1");
 }
 
 #[test]

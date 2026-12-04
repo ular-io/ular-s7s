@@ -211,6 +211,10 @@ fn login_command(agent: Agent) -> &'static str {
 /// A nested Claude instance inheriting this env variable (verified in 2026-07) assumes it is an automated child
 /// session and skips writing the transcript altogether. As a result, the session disappears from the s7s list
 /// and `/resume` options. The list of variables to remove aligns with Claude Code's own internal env cleanup routine.
+///
+/// `CLAUDE_JOB_DIR` is set when the enclosing Claude Code session runs as a job. An interactive Claude inheriting
+/// it takes that job's name and writes it into the opened session as `ai-title` and `agent-name`, so the resumed
+/// session shows the outer session's title (verified on 2.1.336; `-p` runs were unaffected).
 pub(crate) fn sanitize_agent_env(cmd: &mut Command) {
     for key in [
         "CLAUDECODE",
@@ -218,6 +222,7 @@ pub(crate) fn sanitize_agent_env(cmd: &mut Command) {
         "CLAUDE_CODE_CHILD_SESSION",
         "CLAUDE_CODE_BRIDGE_SESSION_ID",
         "CLAUDE_BG_AUTH_SNAPSHOT_PATH",
+        "CLAUDE_JOB_DIR",
     ] {
         cmd.env_remove(key);
     }

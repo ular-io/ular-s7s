@@ -72,7 +72,9 @@ Reasons confirmed empirically:
 
 Claude Code sessions inject `CLAUDECODE=1`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_CHILD_SESSION=1`, etc. into child processes. If s7s is executed inside a claude session (`!`/Bash), it inherits these variables, and the claude launched by s7s (confirmed empirically in 2.1.204+) sees `CLAUDE_CODE_CHILD_SESSION=1`, considers itself a child session for automation, and **completely skips saving the transcript** — the session appears to have disappeared from both the s7s list and `/resume` (it actually just didn't save, unrecoverable).
 
-To prevent this, `src/resume.rs::sanitize_agent_env()` removes these variables from the process env and injects `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` when spawning a resume/new session. Unlike profile envs (like `CLAUDE_CONFIG_DIR`), it is processed as process env rather than as a command string prefix — to ensure shell initialization does not reset these variables and to avoid cluttering the preview string.
+When the enclosing Claude Code session runs as a job, it also carries `CLAUDE_JOB_DIR`. An interactive claude inheriting it takes that job's name and writes it into the session it opens (`ai-title` and `agent-name` records), so a session resumed from s7s shows the outer session's title instead of its own (verified on 2.1.336; `claude -p` did not write them).
+
+To prevent both, `src/resume.rs::sanitize_agent_env()` removes these variables from the process env and injects `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` when spawning a resume/new session. Unlike profile envs (like `CLAUDE_CONFIG_DIR`), it is processed as process env rather than as a command string prefix — to ensure shell initialization does not reset these variables and to avoid cluttering the preview string.
 
 ## Additional Profile Initial Setup
 
