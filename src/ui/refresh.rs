@@ -208,6 +208,7 @@ impl App {
         // finish or cancel before swapping it, and never rebind a handover target.
         if !matches!(self.mode, UiMode::Table | UiMode::Keyword)
             || self.resume_request.is_some()
+            || self.terminate_resume_request.is_some()
             || self.new_session_request.is_some()
             || self.login_request.is_some()
             || self.terminal_request.is_some()

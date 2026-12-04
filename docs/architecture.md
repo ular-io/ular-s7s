@@ -124,8 +124,8 @@ discrete request fields drained by `runtime`.
 | Quick Command and terminal-command input | `ui/quick/` |
 | Context-source navigation stack | `ui/context_jump.rs` |
 | Bookmark actions and title decoration | `ui/bookmarks.rs` |
-| Claude live-session status sweeps, markers, and live-session blocking | `ui/agent_status.rs` (CLI client: `agent_status.rs`) |
-| Attach/Cancel dialog for a background session | `ui/overlays/attach.rs` (handover: `runtime::handover::handover_attach`) |
+| Claude live-session status sweeps, markers, and live-session blocking | `ui/agent_status.rs` (CLI client: `agent_status.rs`, agy locks: `agent_status/agy.rs`, ending an `Ⓞ` holder: `agent_status/terminate.rs`) |
+| Attach/Cancel dialog for a background session, Terminate & Resume/Cancel for a session open elsewhere | `ui/overlays/attach.rs` (handovers: `runtime::handover::handover_attach`, `runtime::handover::handover` with `terminate_holder`) |
 | Choose Folder/Cancel dialog for a resume whose folder is gone | `ui/overlays/missing_folder.rs` (continues in `ui/overlays/change_folder.rs`; see [session-folder.md](./session-folder.md)) |
 | Clipboard projections | `ui/copy.rs` |
 | Paste routing | `ui/paste.rs` |

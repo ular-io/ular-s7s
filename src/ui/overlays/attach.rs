@@ -1,10 +1,17 @@
-//! Attach confirmation for a Claude session held by Claude Code's daemon.
+//! Confirmation before resuming a session a live process holds
+//! (`App::divert_live_session`). Two kinds share this dialog:
 //!
-//! Resuming such a session with s7s's flagged template exits 1, so Enter asks
-//! instead (`App::divert_live_session`). Attaching shares the worker's screen
-//! and input with any terminal already attached — which is not observable from
-//! outside the daemon — so Cancel is the default. The handover itself runs in
-//! `runtime::handover_attach` through `resume::run_attach`.
+//! - **Attach** (`Ⓑ`, Claude Code's daemon): resuming with s7s's flagged
+//!   template exits 1, so the dialog offers `claude attach` instead. Attaching
+//!   shares the worker's screen and input with any terminal already attached —
+//!   which is not observable from outside the daemon. The handover runs in
+//!   `runtime::handover_attach` through `resume::run_attach`.
+//! - **Terminate & Resume** (`Ⓞ`, another terminal, Claude or agy): two writers
+//!   would fork the conversation, and s7s then shows only one branch, so the
+//!   other terminal's process is ended first
+//!   (`agent_status::terminate_open_holder`) and the session resumes here.
+//!
+//! Cancel is the default for both: either choice interrupts work elsewhere.
 
 use crate::agent_status::LiveStatus;
 use crate::ui::components::modal::{button_styles, modal_block, render_modal};
@@ -22,11 +29,12 @@ use unicode_width::UnicodeWidthStr;
 
 // ---- State ----
 
-/// Session waiting for the Attach/Cancel answer.
+/// Session waiting for the Attach/Cancel or Terminate & Resume/Cancel answer.
 pub struct PendingAttach {
     pub idx: usize,
-    /// Background job id passed to `claude attach`.
-    pub job: String,
+    /// Background job id passed to `claude attach`; `None` for a session open
+    /// in another terminal, which is terminated there and resumed here.
+    pub job: Option<String>,
     pub status: LiveStatus,
 }
 
@@ -40,9 +48,14 @@ pub struct AttachRequest {
 // ---- Input ----
 
 impl App {
-    pub(crate) fn open_attach_confirm(&mut self, idx: usize, job: String, status: LiveStatus) {
+    pub(crate) fn open_attach_confirm(
+        &mut self,
+        idx: usize,
+        job: Option<String>,
+        status: LiveStatus,
+    ) {
         self.pending_attach = Some(PendingAttach { idx, job, status });
-        self.attach_ok_focused = false; // Cancel by default: another terminal may be attached.
+        self.attach_ok_focused = false; // Cancel by default: work elsewhere may be interrupted.
         self.mode = UiMode::AttachConfirm;
         self.status_msg = None;
     }
@@ -54,10 +67,10 @@ impl App {
 
     fn confirm_attach(&mut self) {
         if let Some(p) = self.pending_attach.take() {
-            self.attach_request = Some(AttachRequest {
-                idx: p.idx,
-                job: p.job,
-            });
+            match p.job {
+                Some(job) => self.attach_request = Some(AttachRequest { idx: p.idx, job }),
+                None => self.terminate_resume_request = Some(p.idx),
+            }
         }
         self.mode = UiMode::Table;
     }
@@ -99,11 +112,26 @@ pub(crate) fn draw_attach_confirm(f: &mut Frame, app: &App) {
         .map(|s| (s.agent.label().to_string(), s.title()))
         .unwrap_or_else(|| ("?".to_string(), "?".to_string()));
 
+    let (dialog_title, notice, hint, ok_label) = if p.job.is_some() {
+        (
+            " Attach Background Session ",
+            "If another terminal is showing it, both share its screen and input.",
+            "Back to s7s: ctrl+z, or ← then ctrl+c twice; it keeps running.",
+            "  Attach  ",
+        )
+    } else {
+        (
+            " Session Open Elsewhere ",
+            "Terminate & Resume ends it there and resumes it here.",
+            "A reply still being written there is cut short.",
+            "  Terminate & Resume  ",
+        )
+    };
+
     // Content: title + spacer + 2 notice rows + spacer + 1 hint row = 6 lines;
     // spacer + buttons = 2 lines. Height: borders (2) + top padding (1) + 6 + 2 = 11.
     let area = centered_fixed_rect(76, 11, f.area());
-    let block =
-        modal_block(" Attach Background Session ", th.warning).padding(Padding::new(1, 1, 1, 0));
+    let block = modal_block(dialog_title, th.warning).padding(Padding::new(1, 1, 1, 0));
     let inner = render_modal(f, area, block, th);
     let inner_w = inner.width as usize;
 
@@ -120,18 +148,9 @@ pub(crate) fn draw_attach_confirm(f: &mut Frame, app: &App) {
         ]),
         Line::from(""),
         Line::from(Span::raw(truncate_w(&p.status.holder_sentence(), inner_w))),
-        Line::from(Span::raw(truncate_w(
-            "If another terminal is showing it, both share its screen and input.",
-            inner_w,
-        ))),
+        Line::from(Span::raw(truncate_w(notice, inner_w))),
         Line::from(""),
-        Line::from(Span::styled(
-            truncate_w(
-                "Back to s7s: ctrl+z, or ← then ctrl+c twice; it keeps running.",
-                inner_w,
-            ),
-            th.soft_dim(),
-        )),
+        Line::from(Span::styled(truncate_w(hint, inner_w), th.soft_dim())),
     ];
 
     let rows = Layout::default()
@@ -145,13 +164,13 @@ pub(crate) fn draw_attach_confirm(f: &mut Frame, app: &App) {
     f.render_widget(Paragraph::new(content), rows[0]);
 
     let (focused_style, unfocused) = button_styles(th);
-    let (cancel_style, attach_style) = if app.attach_ok_focused {
+    let (cancel_style, ok_style) = if app.attach_ok_focused {
         (unfocused, focused_style)
     } else {
         (focused_style, unfocused)
     };
     let buttons = Line::from(vec![
-        Span::styled("  Attach  ", attach_style),
+        Span::styled(ok_label, ok_style),
         Span::raw("     "),
         Span::styled("  Cancel  ", cancel_style),
     ]);

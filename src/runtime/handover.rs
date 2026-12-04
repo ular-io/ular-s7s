@@ -3,16 +3,37 @@
 use super::*;
 
 /// Hands over TUI control to the agent CLI, then returns. Filter state remains intact in App.
+/// With `terminate_holder`, the process holding the session open in another
+/// terminal is ended first; if it does not exit, the agent is not started.
 pub(super) fn handover(
     tui: &mut TerminalSession,
     app: &mut App,
     session: &model::Session,
+    terminate_holder: bool,
 ) -> Result<()> {
     // 1) Temporarily release the terminal (raw, alternate screen, paste, keyboard).
     tui.suspend()?;
 
     // Inject environmental variables of the session's profile to run under the correct subscription/account.
     let profile = app.profiles.find(&session.profile_id).cloned();
+
+    if terminate_holder {
+        let _ = execute!(io::stdout(), Clear(ClearType::All), MoveTo(0, 0));
+        println!("⏳ Ending the session in the other terminal…");
+        let ended = profile
+            .as_ref()
+            .ok_or_else(|| "the session's profile is missing".to_string())
+            .and_then(|p| agent_status::terminate_open_holder(p, &session.id));
+        if let Err(e) = ended {
+            eprintln!("\n⚠ Could not end the session in the other terminal: {e}");
+            eprintln!("  The session was not resumed. Exit it in that terminal, then try again.");
+            pause_before_return();
+            tui.resume()?;
+            app.refresh_sessions();
+            drain_pending_input();
+            return Ok(());
+        }
+    }
 
     // 2) Synchronous execution after printing notice.
     print_handover_screen(

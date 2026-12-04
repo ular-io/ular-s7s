@@ -103,27 +103,32 @@ impl App {
         self.session_live_entry(&self.sessions[idx])
     }
 
-    /// Diverts `action` on a session a live Claude process holds. Returns true
-    /// when it did: resuming a background session asks whether to attach;
-    /// everything else explains the block. Opening a session another terminal
-    /// holds would make two processes write one transcript, a flagged resume of
-    /// a background session exits 1, and deleting or renaming either races the
-    /// process still writing it.
+    /// Diverts `action` on a session a live Claude or agy process holds.
+    /// Returns true when it did. Resuming asks first: a background session
+    /// offers Attach (a flagged resume of its live worker exits 1), and a
+    /// session open in another terminal offers Terminate & Resume (two writers
+    /// fork the conversation, and s7s then shows only one branch). A background
+    /// entry without a job id, and every delete or rename, explains the block:
+    /// those would race the process still writing the session.
     pub(crate) fn divert_live_session(&mut self, idx: usize, action: LiveAction) -> bool {
         let Some(entry) = self.live_entry_now(idx) else {
             return false;
         };
-        let background = entry.status != LiveStatus::Open;
-        if let (LiveAction::Resume, true, Some(job)) = (action, background, entry.job.clone()) {
-            self.open_attach_confirm(idx, job, entry.status);
-            return true;
+        if action == LiveAction::Resume {
+            if entry.status == LiveStatus::Open {
+                self.open_attach_confirm(idx, None, entry.status);
+                return true;
+            }
+            if let Some(job) = entry.job.clone() {
+                self.open_attach_confirm(idx, Some(job), entry.status);
+                return true;
+            }
         }
-        let hint = if action == LiveAction::Resume && !background {
-            "Continue it there, or exit it there and open it again.".to_string()
-        } else {
-            entry.release_hint()
-        };
-        let lines = vec![entry.status.holder_sentence(), String::new(), hint];
+        let lines = vec![
+            entry.status.holder_sentence(),
+            String::new(),
+            entry.release_hint(),
+        ];
         self.show_message(action.title(), lines, MessageKind::Warn);
         true
     }
@@ -331,14 +336,36 @@ mod tests {
     }
 
     #[test]
-    fn resume_of_a_session_open_elsewhere_is_blocked() {
+    fn resume_of_a_session_open_elsewhere_offers_terminate_with_cancel_first() {
+        use crossterm::event::KeyCode;
+        for agent in [Agent::Claude, Agent::Antigravity] {
+            let mut app = live_app(LiveStatus::Open);
+            app.sessions[0].agent = agent;
+            app.request_resume(0);
+            assert_eq!(app.mode, crate::ui::UiMode::AttachConfirm, "{agent:?}");
+            assert!(!app.attach_ok_focused);
+
+            app.on_key_attach_confirm(key(KeyCode::Enter));
+            assert_eq!(app.mode, crate::ui::UiMode::Table);
+            assert_eq!(app.terminate_resume_request, None);
+
+            app.request_resume(0);
+            app.on_key_attach_confirm(key(KeyCode::Right));
+            app.on_key_attach_confirm(key(KeyCode::Enter));
+            assert_eq!(app.terminate_resume_request, Some(0), "{agent:?}");
+            assert_eq!(app.resume_request, None);
+            assert_eq!(app.attach_request, None);
+        }
+    }
+
+    #[test]
+    fn terminate_dialog_names_both_buttons() {
         let mut app = live_app(LiveStatus::Open);
         app.request_resume(0);
-        assert_eq!(app.resume_request, None);
-        assert_eq!(app.mode, crate::ui::UiMode::Message);
-        let msg = app.message.as_ref().unwrap();
-        assert_eq!(msg.title, " Cannot Resume ");
-        assert!(msg.lines[0].contains("open in another terminal"));
+        let text = dialog_text(&app);
+        assert!(text.contains("Session Open Elsewhere"), "{text}");
+        assert!(text.contains("cut short"), "{text}");
+        assert!(text.contains("Terminate & Resume") && text.contains("Cancel"));
     }
 
     #[test]
@@ -366,27 +393,32 @@ mod tests {
             })
         );
         assert_eq!(app.resume_request, None);
+        assert_eq!(app.terminate_resume_request, None);
     }
 
     #[test]
     fn attach_dialog_names_the_state_and_both_buttons() {
-        use ratatui::{backend::TestBackend, Terminal};
         let mut app = live_app(LiveStatus::NeedsInput);
         app.request_resume(0);
+        let text = dialog_text(&app);
+        assert!(text.contains("Attach Background Session"), "{text}");
+        assert!(text.contains("(needs input)"), "{text}");
+        assert!(text.contains("Attach") && text.contains("Cancel"));
+    }
+
+    fn dialog_text(app: &App) -> String {
+        use ratatui::{backend::TestBackend, Terminal};
         let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
-        terminal.draw(|f| crate::ui::render::draw(f, &app)).unwrap();
+        terminal.draw(|f| crate::ui::render::draw(f, app)).unwrap();
         let buffer = terminal.backend().buffer();
-        let text: String = (0..30)
+        (0..30)
             .map(|y| {
                 (0..120)
                     .map(|x| buffer[(x, y)].symbol())
                     .collect::<String>()
             })
             .collect::<Vec<_>>()
-            .join("\n");
-        assert!(text.contains("Attach Background Session"), "{text}");
-        assert!(text.contains("(needs input)"), "{text}");
-        assert!(text.contains("Attach") && text.contains("Cancel"));
+            .join("\n")
     }
 
     #[test]

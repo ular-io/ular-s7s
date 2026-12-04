@@ -3,8 +3,8 @@
 
 use crate::ui::{App, Screen, UiMode};
 use crate::{
-    config, demo, handoff, model, models, profile, resume, scan, scratch, session_cli,
-    session_context, ui, usage,
+    agent_status, config, demo, handoff, model, models, profile, resume, scan, scratch,
+    session_cli, session_context, ui, usage,
 };
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -369,7 +369,11 @@ fn run_loop(session: &mut TerminalSession, app: &mut App) -> Result<()> {
         // Process resume request: exit TUI -> execute agent -> return to TUI.
         if let Some(idx) = app.resume_request.take() {
             let target = app.sessions[idx].clone();
-            handover(session, app, &target)?;
+            handover(session, app, &target, false)?;
+        }
+        if let Some(idx) = app.terminate_resume_request.take() {
+            let target = app.sessions[idx].clone();
+            handover(session, app, &target, true)?;
         }
         if let Some(req) = app.attach_request.take() {
             if let Some(target) = app.sessions.get(req.idx).cloned() {
@@ -399,6 +403,7 @@ fn run_loop(session: &mut TerminalSession, app: &mut App) -> Result<()> {
 fn drain_queued_events(app: &mut App) -> Result<()> {
     while !app.should_quit
         && app.resume_request.is_none()
+        && app.terminate_resume_request.is_none()
         && app.attach_request.is_none()
         && app.new_session_request.is_none()
         && app.login_request.is_none()

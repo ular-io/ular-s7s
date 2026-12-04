@@ -28,7 +28,7 @@ planning; backlog entries are not implementation authorization.
 | TUI layout / panel focus / visual style | [ui-style-guide.md](./docs/ui-style-guide.md) |
 | Markdown answer rendering in Detail (`src/ui/components/markdown.rs`, `src/ui/components/markdown/`, `md_*` roles in `src/theme/markdown.rs`) | [ui-style-guide.md](./docs/ui-style-guide.md) §Markdown answers |
 | Session bookmarks / Ctrl+B / bookmark filter (`src/bookmarks.rs`, `src/ui/bookmarks.rs`) | [bookmarks.md](./docs/bookmarks.md) + [ui-style-guide.md](./docs/ui-style-guide.md) |
-| Live-session markers, attach dialog, and live-session blocking (Claude background / open elsewhere, agy presence locks) / `claude agents --json` (`src/agent_status.rs`, `src/ui/agent_status.rs`, `src/ui/overlays/attach.rs`) | [background-sessions.md](./docs/background-sessions.md) |
+| Live-session markers, attach / terminate-and-resume dialog, and live-session blocking (Claude background / open elsewhere, agy presence locks) / `claude agents --json` (`src/agent_status.rs`, `src/agent_status/`, `src/ui/agent_status.rs`, `src/ui/overlays/attach.rs`) | [background-sessions.md](./docs/background-sessions.md) |
 | Workspace pane / workspace edit dialog / open-workspace scope / `ctrl+w` palette rows (`src/workspaces.rs`, `src/ui/workspace/`) | [workspaces.md](./docs/workspaces.md) + [ui-style-guide.md](./docs/ui-style-guide.md) |
 | Multi-instance saving / `ctrl+u` reload of app-owned stores (`src/store_lock.rs`, `src/ui/reload.rs`) | [workspaces.md](./docs/workspaces.md) §Multiple running instances + [profiles.md](./docs/profiles.md) (usage/model caches: [usage-display.md](./docs/usage-display.md) §Sharing) |
 | Terminal lifecycle, paste handling, text input/cursor/truncation (`runtime/terminal.rs`, `ui/paste.rs`, `ui/components/{input,text}.rs`) | [terminal-input-hardening.md](./docs/terminal-input-hardening.md) |
@@ -120,8 +120,9 @@ authoritative matrix; the essentials:
   forks the session under a new id) make `claude --resume <id>
   --dangerously-skip-permissions` exit 1 while their worker is alive. s7s marks
   them `Ⓑ` (and `Ⓞ` for Claude or agy sessions open in another terminal;
-  Codex cannot be detected and is not marked), offers Attach
-  (Cancel focused) instead of resume, and refuses delete/rename for both; see
+  Codex cannot be detected and is not marked), offers Attach for `Ⓑ` and
+  Terminate & Resume (SIGTERM to the other terminal's process) for `Ⓞ` instead
+  of resume (Cancel focused), and refuses delete/rename for both; see
   [background-sessions.md](./docs/background-sessions.md).
 - **Codex 0.159 stores a rewind as a new rollout segment**, not as a
   `thread_rolled_back` marker: `rollout-<ts>-<thread id>_<segment id>.jsonl`,

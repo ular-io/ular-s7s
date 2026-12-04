@@ -128,9 +128,9 @@ pub struct App {
     pub pending_delete: Option<usize>,
     /// Focused button in the session deletion confirmation modal: Delete (true) or Cancel (false).
     pub delete_ok_focused: bool,
-    /// Background session awaiting the Attach/Cancel answer.
+    /// Live session awaiting the Attach/Cancel or Terminate & Resume/Cancel answer.
     pub pending_attach: Option<overlays::attach::PendingAttach>,
-    /// Focused button in the attach confirmation: Attach (true) or Cancel (false).
+    /// Focused button in the attach confirmation: Attach or Terminate & Resume (true), or Cancel (false).
     pub attach_ok_focused: bool,
     /// Incremental search keyword in the folder filter modal.
     pub folder_query: String,
@@ -190,6 +190,9 @@ pub struct App {
     pub quit_grace_until: Option<std::time::Instant>,
     /// Request to resume the session at the specified sessions index, if set.
     pub resume_request: Option<usize>,
+    /// Like `resume_request`, but first terminates the process holding the
+    /// session open in another terminal (`Ⓞ`).
+    pub terminate_resume_request: Option<usize>,
     /// Request to attach to a background Claude session, if set.
     pub attach_request: Option<AttachRequest>,
     /// Request to start a new session in the specified profile/folder, if set.
@@ -325,6 +328,7 @@ impl App {
             quit_armed: false,
             quit_grace_until: None,
             resume_request: None,
+            terminate_resume_request: None,
             attach_request: None,
             new_session_request: None,
             login_request: None,
