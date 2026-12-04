@@ -112,7 +112,8 @@ drives the current decision. Avoid using bold for every value.
   `- <marker> : <meaning>` rows under Name (bold marker, soft-dim text,
   truncated to the pane). Detail and Context Source blocks and `ui/copy.rs`
   omit them.
-- The Attach dialog for a background session follows the delete dialog: action
+- The Attach dialog for a background session, and its Terminate & Resume form
+  for a session open elsewhere, follow the delete dialog: action
   button left, Cancel right and focused by default, warning border. Blocks for
   live sessions use the shared message dialog (`show_message`, `Warn`).
 - The Folder Not Found dialog (resume with a missing folder) uses the same

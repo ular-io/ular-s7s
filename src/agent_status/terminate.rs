@@ -42,11 +42,7 @@ pub fn terminate_open_holder(profile: &Profile, session_id: &str) -> Result<(), 
     while !pids.iter().all(|&pid| gone(pid)) {
         if started.elapsed() >= EXIT_TIMEOUT {
             return Err(format!(
-                "process {} did not exit within {} s",
-                pids.iter()
-                    .map(i32::to_string)
-                    .collect::<Vec<_>>()
-                    .join(", "),
+                "process {pids:?} did not exit within {} s",
                 EXIT_TIMEOUT.as_secs()
             ));
         }
@@ -55,7 +51,6 @@ pub fn terminate_open_holder(profile: &Profile, session_id: &str) -> Result<(), 
     Ok(())
 }
 
-/// Whether `pid` no longer exists.
 fn gone(pid: i32) -> bool {
     // SAFETY: signal 0 only checks that the process exists.
     let missing = unsafe { libc::kill(pid, 0) } == -1;
