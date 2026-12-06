@@ -44,7 +44,7 @@ Several s7s windows usually run at once. A query result one instance obtains is 
 
 ## Screen Format per Agent (based on actual measurements)
 
-Formats may change with external CLI upgrades. The below are based on the versions at the time of verification (claude 2.1.202, agy 1.0.16, codex 0.142.5/0.143.0), re-checked with `--usage-probe` on 2026-10-28 against claude 2.1.312, codex 0.165.0, and agy 1.4.9.
+Formats may change with external CLI upgrades. The below are based on the versions at the time of verification (claude 2.1.202, agy 1.0.16, codex 0.142.5/0.143.0), re-checked with `--usage-probe` on 2026-10-28 against claude 2.1.312, codex 0.165.0, and agy 1.4.9, and on 2026-12-06 against agy 1.5.25.
 
 | Item | claude `/usage` | agy `/usage` | codex `/status` |
 | :-- | :-- | :-- | :-- |
@@ -58,6 +58,8 @@ Notes:
 
 - **Absolute times are not countdowns.** `resets 04:45` in codex means "resets at 4:45". If a date is attached like `resets 17:33 on 15 Jul`, it is viewed as an absolute time on that date and interpreted as the next occurring instance based on local time, converting it into a countdown.
 - **agy has model groups** selected from the active model in the bottom status bar. Gemini models use `GEMINI MODELS`; Claude and GPT models use `CLAUDE AND GPT MODELS`. For Argon, use the dedicated `GEMINI 4 ARGON` group when present, as seen on agy 1.4.9. It has only `Gemini 4 Argon Weekly Limit`, so its 5h window is empty. Otherwise use both windows from `GEMINI MODELS` when its model list names `Gemini 4 Argon`, as verified with Argon active on agy 1.5.17. A group section ends at the next all-uppercase heading.
+- **agy readiness and login** (1.5.25): agy prints `You are currently not signed in.` / `Signing in...` for ~0.15s on every boot, even when logged in, then re-logs in from the keychain token. The input prompt is ready when its hint appears (~3.3s): `? for shortcuts` before 1.5.25, `(shift+tab to cycle)` from 1.5.25. The status bar (`ctx 0%`) appears at once and is not a readiness marker. A missing ready marker leaves the boot line as the only evidence, so the query reports `Not logged in` after 15s — re-check the ready marker first when agy shows `Not logged in` while sessions still work.
+- **agy footer model name** (1.5.25): the status bar shows the short form `Neon high` instead of `Gemini 4 Neon (High)`. A footer without `Gemini` still selects `GEMINI MODELS` when its first word is the last word of a model in that group's `Models within this group:` list. Not yet observed on 1.5.25: the footer and group list with Argon or a Claude/GPT model active (the 1.5.25 Gemini list names `Orchestrator (Argon)` but not `Gemini 4 Argon`).
 - **agy 5h `Quota available`** (1.4.9): a full 5h window prints no `Refreshes in`, so the window has no countdown.
 - **codex accounts without a 5h limit** (0.165.0, Pro plan): `/status` prints only `Weekly limit:`; the 5h window is empty (`--%`). Another account on the same version still prints both.
 - **agy 5h `Disabled`**: When the weekly limit is exhausted, the 5h limit is disabled, and the message `Disabled: … will fully refresh in 16 hours, 37 minutes.` appears. In this case, 0% remaining + the refresh time in the message is used as the countdown. The PTY width is set to 200 so this message (~150 characters) is not truncated.

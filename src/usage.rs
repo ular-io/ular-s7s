@@ -311,8 +311,9 @@ pub fn probe() {
 ///
 /// `ready_markers` contains screen strings indicating readiness for input; `min_wait` is the minimum wait
 /// (boot stabilization) required after the marker appears before sending inputs. Claude/Codex show footer/status
-/// instantly (0.4~0.5s), requiring stabilization via `min_wait`, whereas agy shows `? for shortcuts` only when
-/// ready (~3.1s), meaning the marker itself serves as a gate even if `min_wait` is zero.
+/// instantly (0.4~0.5s), requiring stabilization via `min_wait`, whereas agy shows its prompt hint only when
+/// ready (~3.1s; `? for shortcuts` before 1.5.25, `(shift+tab to cycle)` from 1.5.25, whose status bar
+/// appears at once), meaning the marker itself serves as a gate even if `min_wait` is zero.
 fn fetch(profile: &Profile) -> UsageResult {
     // Demo mode: return static plausible snapshots without launching real CLIs.
     // A real fetch would inject the sandbox path via CLAUDE_CONFIG_DIR/CODEX_HOME,
@@ -368,7 +369,7 @@ fn fetch(profile: &Profile) -> UsageResult {
             drive(
                 "agy",
                 "/usage",
-                &["? for shortcuts"],
+                &["? for shortcuts", "shift+tab to cycle"],
                 &["Refreshes in", "Weekly Limit"],
                 &["You are currently not signed in"],
                 Duration::from_millis(0),

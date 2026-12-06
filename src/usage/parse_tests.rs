@@ -321,3 +321,33 @@ CLAUDE AND GPT MODELS
         None
     );
 }
+
+#[test]
+fn agy_1_5_25_short_footer_model_selects_its_group() {
+    // agy 1.5.25 `/usage` (2026-12-06): the footer names the model as `Neon high`.
+    let screen = "\
+GEMINI MODELS
+  Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Orchestrator (Neon)
+  Weekly Limit Remaining
+    [██████████████████████████████████████████░░░░░░░░] 83.37%
+    Refreshes in 6d 17h 29m
+  Five Hour Limit Remaining
+    [██████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 44.67%
+    Refreshes in 4h 34m
+CLAUDE AND GPT MODELS
+  Models within this group: Claude Opus 5.5, Claude Sonnet 5.5
+  Weekly Limit Remaining
+    [██████████████████████████████████████████████████] 100.00%
+    Quota available
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+Neon high  ●  ~/.config/s7s/probe  ●  ctx 0%  45%(4h 34m)  83%(6d 17h)";
+    let snap = parse_agy_at(screen, now()).unwrap();
+    assert_eq!(
+        snap.current.map(|w| (w.pct_left, w.reset)),
+        Some((45, cd(0, 4, 34)))
+    );
+    assert_eq!(
+        snap.weekly.map(|w| (w.pct_left, w.reset)),
+        Some((83, cd(6, 17, 29)))
+    );
+}

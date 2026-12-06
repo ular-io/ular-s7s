@@ -89,43 +89,57 @@ pub(super) fn parse_agy_at(text: &str, now: NaiveDateTime) -> Option<UsageSnapsh
         .unwrap_or("");
     let argon = footer.contains("Argon");
     let separate_argon = argon && lines.iter().any(|line| line.trim() == "GEMINI 4 ARGON");
+    // agy 1.5.25 shortens the footer model to `Neon high`, so a Gemini model is also
+    // recognized by that leading name matching a `Gemini 4 Neon` entry of the group list.
+    let footer_model = footer.split_whitespace().next().unwrap_or("");
+    let gemini = footer.contains("Gemini")
+        || agy_group_section(&lines, "GEMINI MODELS").is_some_and(|section| {
+            agy_group_models(section)
+                .any(|model| model.split_whitespace().last() == Some(footer_model))
+        });
     let (group, weekly_labels): (&str, &[&str]) = if separate_argon {
         (
             "GEMINI 4 ARGON",
             &["gemini 4 argon weekly limit", "weekly limit"],
         )
-    } else if argon || footer.contains("Gemini") {
+    } else if argon || gemini {
         ("GEMINI MODELS", &["weekly limit"])
     } else {
         ("CLAUDE AND GPT MODELS", &["weekly limit"])
     };
-    let start = match lines.iter().position(|line| line.trim() == group) {
-        Some(start) => start,
+    let section = match agy_group_section(&lines, group) {
+        Some(section) => section,
         None if argon => return None,
-        None => 0,
+        None => &lines[..],
     };
-    let end = lines
-        .iter()
-        .enumerate()
-        .skip(start + 1)
-        .find(|(_, l)| is_agy_group_header(l))
-        .map(|(i, _)| i)
-        .unwrap_or(lines.len());
-    let section = &lines[start..end];
-    if argon
-        && !separate_argon
-        && !section
-            .iter()
-            .filter_map(|line| line.trim_start().strip_prefix("Models within this group:"))
-            .flat_map(|models| models.split(','))
-            .any(|model| model.trim() == "Gemini 4 Argon")
-    {
+    if argon && !separate_argon && !agy_group_models(section).any(|m| m == "Gemini 4 Argon") {
         return None;
     }
     let current = agy_window(section, &["five hour limit", "5h limit", "5-hour limit"]);
     let weekly = agy_window(section, weekly_labels);
     let _ = now; // agy only uses relative notation, but signature is kept consistent with other parsers.
     snapshot_or_none(current, weekly)
+}
+
+/// Lines from the `group` heading up to the next group heading.
+fn agy_group_section<'a>(lines: &'a [&'a str], group: &str) -> Option<&'a [&'a str]> {
+    let start = lines.iter().position(|line| line.trim() == group)?;
+    let end = lines
+        .iter()
+        .enumerate()
+        .skip(start + 1)
+        .find(|(_, l)| is_agy_group_header(l))
+        .map_or(lines.len(), |(i, _)| i);
+    Some(&lines[start..end])
+}
+
+/// Model names from a section's `Models within this group:` line.
+fn agy_group_models<'a>(section: &'a [&'a str]) -> impl Iterator<Item = &'a str> {
+    section
+        .iter()
+        .filter_map(|line| line.trim_start().strip_prefix("Models within this group:"))
+        .flat_map(|models| models.split(','))
+        .map(str::trim)
 }
 
 /// A quota group heading such as `GEMINI MODELS` or `GEMINI 4 ARGON`: letters, all
