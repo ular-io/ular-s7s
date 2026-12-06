@@ -126,6 +126,26 @@ git commit -m "chore: release s7s v0.1.2"    # English only (tap repo rule)
 git push origin main
 ```
 
+### Verify the release (query only)
+
+Confirm that Homebrew serves the new version without installing it:
+
+```bash
+brew update && brew info ular-io/tap/s7s   # first line must read "stable <X.Y.Z>"
+```
+
+`brew info` refuses with `Refusing to load formula
+ular-io/tap/s7s from untrusted tap ular-io/tap` when the tap is not trusted.
+Homebrew records trust per remote URL (`brew trust` prints `Trusted tap:
+<url>`), so switching the tap checkout's remote, e.g. from HTTPS to SSH, drops
+it (observed 2026-12-06). `brew trust ular-io/tap` restores it without
+installing anything.
+
+An agent must **not** run `brew install` or `brew upgrade` for s7s as part of a
+release. The maintainer runs the locally built `~/.local/bin/s7s` (see
+`AGENTS.md` §Verification), and a Homebrew copy only adds a second binary that
+one of the two shadows on `PATH`.
+
 Now users can install or upgrade the tool by running:
 ```bash
 brew tap ular-io/tap
