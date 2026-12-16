@@ -55,13 +55,29 @@ pub(crate) fn probe_cwd() -> Option<ProbeCwd> {
     }
 }
 
-/// JSON `loggedIn` value from `claude auth status`. Returns None on execution failure or parsing error.
-pub(crate) fn claude_logged_in(envs: &[(&str, &Path)]) -> Option<bool> {
-    let mut cmd = std::process::Command::new("claude");
-    cmd.args(["auth", "status"]);
+/// Config-root variables a probe child must not inherit. A default-path profile
+/// injects nothing, so a value inherited from the caller (s7s run inside an agent
+/// session launched for another profile) would make it read that profile's account
+/// and store the result under the default profile.
+pub(crate) const PROFILE_ENV_KEYS: [&str; 2] = ["CLAUDE_CONFIG_DIR", "CODEX_HOME"];
+
+/// Non-PTY agent command with the profile's `envs` applied over a cleared
+/// [`PROFILE_ENV_KEYS`].
+pub(crate) fn agent_command(bin: &str, envs: &[(&str, &Path)]) -> std::process::Command {
+    let mut cmd = std::process::Command::new(bin);
+    for key in PROFILE_ENV_KEYS {
+        cmd.env_remove(key);
+    }
     for (key, value) in envs {
         cmd.env(key, value);
     }
+    cmd
+}
+
+/// JSON `loggedIn` value from `claude auth status`. Returns None on execution failure or parsing error.
+pub(crate) fn claude_logged_in(envs: &[(&str, &Path)]) -> Option<bool> {
+    let mut cmd = agent_command("claude", envs);
+    cmd.args(["auth", "status"]);
     let out = cmd.output().ok()?;
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
     v.get("loggedIn")?.as_bool()

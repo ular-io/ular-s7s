@@ -6,7 +6,7 @@ use anyhow::{anyhow, Result};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::{mpsc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -14,6 +14,35 @@ use std::time::{Duration, Instant};
 pub(crate) enum DriveOutcome {
     Screen(String),
     NotLoggedIn,
+}
+
+/// Cleanup threads still terminating probe children. A short-lived process (the
+/// `s7s usage` CLI) waits on it before exiting so no probe CLI outlives it.
+static PENDING_CLEANUPS: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// Decrements [`PENDING_CLEANUPS`] when a cleanup thread ends, panics included.
+struct CleanupGuard;
+
+impl CleanupGuard {
+    fn start() -> Self {
+        *PENDING_CLEANUPS.0.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+        CleanupGuard
+    }
+}
+
+impl Drop for CleanupGuard {
+    fn drop(&mut self) {
+        let (count, done) = &PENDING_CLEANUPS;
+        *count.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+        done.notify_all();
+    }
+}
+
+/// Blocks until every started probe cleanup has finished, or `limit` passes.
+pub(crate) fn wait_for_cleanups(limit: Duration) {
+    let (count, done) = &PENDING_CLEANUPS;
+    let guard = count.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = done.wait_timeout_while(guard, limit, |pending| *pending > 0);
 }
 
 pub(crate) const CAPTURE_SEPARATOR: &str = "\n--- s7s screen capture ---\n";
@@ -83,6 +112,9 @@ pub(crate) fn drive_screen(
 
     let mut builder = CommandBuilder::new(cmd);
     builder.env("TERM", "xterm-256color");
+    for key in super::PROFILE_ENV_KEYS {
+        builder.env_remove(key);
+    }
     for (key, value) in envs {
         builder.env(key, value.as_os_str());
     }
@@ -288,7 +320,9 @@ pub(crate) fn drive_screen(
     // and orphan recovery in a separate thread to eliminate UI delays (Claude was particularly slow during exit).
     // Moves master/writer/child to the thread to keep the PTY alive until cleanup completes.
     let cmd_owned = cmd.to_string();
+    let cleanup = CleanupGuard::start();
     thread::spawn(move || {
+        let _cleanup = cleanup;
         // master is kept alive until cleanup completes to ensure writer calls remain valid.
         let _keep_master = master;
         let mut writer = writer;

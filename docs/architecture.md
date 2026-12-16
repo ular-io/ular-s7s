@@ -15,6 +15,7 @@ verification details belong to the domain documents routed from `AGENTS.md`.
 | `s7s <dir>` | `runtime::resolve_startup_dir` then the New Session dialog |
 | `s7s session show/search/list/rename/change-folder/delete/handoff` | `session_cli::run` |
 | `s7s --print`, `--rebuild-cache` | `runtime`, `scan`, `cache` |
+| `s7s usage` | `usage_cli::run` (through `usage::spawn_fetch_shared`) |
 | `s7s --usage-probe`, `--model-probe` | `usage`, `models`, `probe` |
 | `s7s demo` | `demo` |
 | `s7s version`, `-v`, `--version` | `runtime` |
@@ -256,7 +257,7 @@ Folder overrides are re-read on each session scan, including `Ctrl+U`.
 | Work handoff | `session_handoff.rs`, `config.rs` (`handoff_instruction`) | `session-context.md` §Handoff |
 | Detailed context/CLI | `session_context/*`, `session_cli/` | `session-context.md` |
 | Full-content search | `full_search/*`, `ui/full_search/*`, `ui/background.rs` | `session-context.md` §Full-content search, `ui-style-guide.md` |
-| Usage/model probes | `usage.rs`, `models.rs`, `probe/*` | `usage-display.md`, `models.md` |
+| Usage/model probes | `usage.rs`, `usage_cli.rs`, `models.rs`, `probe/*` | `usage-display.md`, `models.md` |
 | Profiles/env injection | `profile.rs`, `resume.rs`, `ui/profile/*` | `profiles.md` |
 | TUI/input/terminal | `ui/*`, `runtime.rs`, `runtime/terminal.rs` | `ui-style-guide.md`, `terminal-input-hardening.md` |
 | Scratch workspace / its policy text | `scratch.rs`, `ui/new_session/*`, `runtime/handover.rs` | §Scratch workspace above, `testing.md` |

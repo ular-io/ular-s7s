@@ -90,6 +90,7 @@ s7s session show <ID>       # View one past session's context
 s7s session rename <ID> <TITLE>   # Set one session's display title
 s7s session delete <ID> --yes     # Delete one session's files on disk (irreversible)
 s7s session handoff --title <T>   # Park a task in a new session to pick up later
+s7s usage                   # Refresh and print remaining usage (--agent/--profile/--cached/--json)
 s7s --rebuild-cache         # Force rebuild the entire session cache
 s7s --print                 # Print the session list only, without TUI (debug)
 s7s --usage-probe           # Print usage probe results only, without TUI (debug)

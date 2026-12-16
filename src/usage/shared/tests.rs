@@ -56,14 +56,41 @@ fn a_fresh_success_is_reused_without_probing() {
     let f = fixture();
     let p = profile("/tmp/claude");
     let (_, probe) = counting(UsageResult::Ready(snapshot(70)));
-    let first = fetch_shared_with(&p, &f.store, now_ms(), LONG, probe);
+    let first = fetch_shared_with(&p, &f.store, now_ms(), LONG, true, probe);
     assert_eq!(first.origin, Origin::Probed);
 
     let (calls, probe) = counting(UsageResult::Ready(snapshot(10)));
-    let second = fetch_shared_with(&p, &f.store, now_ms(), LONG, probe);
+    let second = fetch_shared_with(&p, &f.store, now_ms(), LONG, true, probe);
     assert_eq!(second.origin, Origin::Reused);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
     assert_eq!(second.entry.success.map(|s| s.snapshot), Some(snapshot(70)));
+}
+
+#[test]
+fn reuse_off_probes_despite_a_fresh_success() {
+    let f = fixture();
+    let p = profile("/tmp/claude");
+    let (_, probe) = counting(UsageResult::Ready(snapshot(70)));
+    fetch_shared_with(&p, &f.store, now_ms(), LONG, true, probe);
+
+    let (calls, probe) = counting(UsageResult::Ready(snapshot(10)));
+    let forced = fetch_shared_with(&p, &f.store, now_ms(), LONG, false, probe);
+    assert_eq!(forced.origin, Origin::Probed);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(forced.entry.success.map(|s| s.snapshot), Some(snapshot(10)));
+}
+
+#[test]
+fn a_probed_failure_carries_its_reason() {
+    let f = fixture();
+    let p = profile("/tmp/claude");
+    let (_, probe) = counting(UsageResult::Failed("boom".into()));
+    let fetched = fetch_shared_with(&p, &f.store, now_ms(), LONG, true, probe);
+    assert_eq!(fetched.error.as_deref(), Some("boom"));
+    assert_eq!(
+        fetched.entry.attempt.map(|a| a.outcome),
+        Some(Outcome::Failed)
+    );
 }
 
 #[test]
@@ -88,11 +115,11 @@ fn failures_and_stale_successes_are_not_reused() {
 fn an_entry_for_another_folder_does_not_apply() {
     let f = fixture();
     let (_, probe) = counting(UsageResult::Ready(snapshot(70)));
-    fetch_shared_with(&profile("/tmp/old"), &f.store, now_ms(), LONG, probe);
+    fetch_shared_with(&profile("/tmp/old"), &f.store, now_ms(), LONG, true, probe);
 
     let moved = profile("/tmp/new");
     let (calls, probe) = counting(UsageResult::Ready(snapshot(40)));
-    let fetched = fetch_shared_with(&moved, &f.store, now_ms(), LONG, probe);
+    let fetched = fetch_shared_with(&moved, &f.store, now_ms(), LONG, true, probe);
     assert_eq!(fetched.origin, Origin::Probed);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert_eq!(fetched.entry.path, PathBuf::from("/tmp/new"));
@@ -107,8 +134,9 @@ fn a_waiter_uses_the_holders_attempt_instead_of_probing() {
 
     let (store, waiter_profile) = (f.store.clone(), p.clone());
     let (calls, probe) = counting(UsageResult::Ready(snapshot(10)));
-    let waiter =
-        thread::spawn(move || fetch_shared_with(&waiter_profile, &store, requested, LONG, probe));
+    let waiter = thread::spawn(move || {
+        fetch_shared_with(&waiter_profile, &store, requested, LONG, true, probe)
+    });
     thread::sleep(Duration::from_millis(300));
     // The holder's query fails; the waiter must report that, not query again.
     let entry = record(None, &p, &UsageResult::Failed("x".into()), now_ms());
@@ -131,8 +159,9 @@ fn a_waiter_probes_when_the_holder_left_nothing() {
     let guard = try_lock(&lock_path(&f.store, &p.id)).unwrap().unwrap();
     let (store, waiter_profile) = (f.store.clone(), p.clone());
     let (calls, probe) = counting(UsageResult::Ready(snapshot(55)));
-    let waiter =
-        thread::spawn(move || fetch_shared_with(&waiter_profile, &store, now_ms(), LONG, probe));
+    let waiter = thread::spawn(move || {
+        fetch_shared_with(&waiter_profile, &store, now_ms(), LONG, true, probe)
+    });
     thread::sleep(Duration::from_millis(300));
     drop(guard); // e.g. the holder crashed mid-query
 
@@ -148,7 +177,14 @@ fn waiting_gives_up_as_failed_after_the_limit() {
     let p = profile("/tmp/claude");
     let _guard = try_lock(&lock_path(&f.store, &p.id)).unwrap().unwrap();
     let (calls, probe) = counting(UsageResult::Ready(snapshot(55)));
-    let fetched = fetch_shared_with(&p, &f.store, now_ms(), Duration::from_millis(500), probe);
+    let fetched = fetch_shared_with(
+        &p,
+        &f.store,
+        now_ms(),
+        Duration::from_millis(500),
+        true,
+        probe,
+    );
     assert_eq!(fetched.origin, Origin::Waited);
     assert_eq!(
         fetched.entry.attempt.map(|a| a.outcome),

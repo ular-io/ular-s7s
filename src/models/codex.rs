@@ -10,11 +10,8 @@ pub(super) fn fetch_codex(
     envs: &[(&str, &Path)],
     config_root: &Path,
 ) -> Result<(Vec<ModelEntry>, Option<String>)> {
-    let mut cmd = std::process::Command::new("codex");
+    let mut cmd = crate::probe::agent_command("codex", envs);
     cmd.args(["debug", "models"]);
-    for (key, value) in envs {
-        cmd.env(key, value);
-    }
     let out = cmd.output()?;
     if !out.status.success() {
         return Err(anyhow!(

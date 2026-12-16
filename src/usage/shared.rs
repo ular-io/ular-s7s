@@ -84,6 +84,9 @@ pub enum Origin {
 pub struct Fetched {
     pub entry: SharedEntry,
     pub origin: Origin,
+    /// Failure reason of this worker's own query. The shared file keeps only
+    /// the outcome, so a result taken from another instance has none.
+    pub error: Option<String>,
 }
 
 /// Current wall-clock time in Unix milliseconds. Wall clock (not `Instant`) so
@@ -214,9 +217,10 @@ pub(crate) fn record(
 
 /// Runs one profile's query through the shared cache (see the module docs).
 /// `requested_ms` is when the caller asked; a holder's attempt from before then
-/// does not answer this request.
-pub fn fetch_shared(profile: &Profile, store: &Path, requested_ms: i64) -> Fetched {
-    fetch_shared_with(profile, store, requested_ms, WAIT_LIMIT, fetch)
+/// does not answer this request. `reuse` false skips step 3 (a fresh success
+/// still runs the CLI); waiting for a holder is unchanged.
+pub fn fetch_shared(profile: &Profile, store: &Path, requested_ms: i64, reuse: bool) -> Fetched {
+    fetch_shared_with(profile, store, requested_ms, WAIT_LIMIT, reuse, fetch)
 }
 
 fn fetch_shared_with(
@@ -224,6 +228,7 @@ fn fetch_shared_with(
     store: &Path,
     requested_ms: i64,
     wait_limit: Duration,
+    reuse: bool,
     probe: impl FnOnce(&Profile) -> UsageResult,
 ) -> Fetched {
     let lock = lock_path(store, &profile.id);
@@ -234,19 +239,22 @@ fn fetch_shared_with(
                 return Fetched {
                     entry,
                     origin: Origin::Waited,
+                    error: None,
                 }
             }
             Waited::Acquired(guard) => Some(guard),
             Waited::TimedOut => {
+                let reason = "timed out waiting for another s7s".to_string();
                 let entry = record(
                     stored(store, profile),
                     profile,
-                    &UsageResult::Failed("timed out waiting for another s7s".into()),
+                    &UsageResult::Failed(reason.clone()),
                     now_ms(),
                 );
                 return Fetched {
                     entry,
                     origin: Origin::Waited,
+                    error: Some(reason),
                 };
             }
         },
@@ -254,10 +262,11 @@ fn fetch_shared_with(
         Err(_) => None,
     };
     let previous = stored(store, profile);
-    if let Some(entry) = previous.clone().filter(|e| reusable(e, now_ms())) {
+    if let Some(entry) = previous.clone().filter(|e| reuse && reusable(e, now_ms())) {
         return Fetched {
             entry,
             origin: Origin::Reused,
+            error: None,
         };
     }
     let result = probe(profile);
@@ -267,6 +276,10 @@ fn fetch_shared_with(
     Fetched {
         entry,
         origin: Origin::Probed,
+        error: match result {
+            UsageResult::Failed(reason) => Some(reason),
+            _ => None,
+        },
     }
 }
 

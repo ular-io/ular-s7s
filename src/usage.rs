@@ -38,7 +38,7 @@ mod parse;
 mod shared;
 
 pub(crate) use shared::{entry_for, load as load_shared};
-pub use shared::{now_ms, Fetched, Origin, Outcome, SharedEntry};
+pub use shared::{now_ms, Attempt, Fetched, Origin, Outcome, SharedEntry, Success};
 
 /// Phase of usage query for a single profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,7 +158,7 @@ pub struct ResetCountdown {
 }
 
 impl ResetCountdown {
-    fn total_minutes(self) -> i64 {
+    pub(crate) fn total_minutes(self) -> i64 {
         self.days as i64 * 24 * 60 + self.hours as i64 * 60 + self.minutes as i64
     }
 
@@ -256,8 +256,13 @@ pub fn spawn_fetch(profiles: Vec<Profile>) -> Receiver<(String, UsageResult)> {
 
 /// Starts parallel queries through the shared cache at `store` (see `shared`)
 /// and returns a receiver for (profile_id, result). Like [`spawn_fetch`], each
-/// result is held for at least `MIN_LOADING`.
-pub fn spawn_fetch_shared(profiles: Vec<Profile>, store: PathBuf) -> Receiver<(String, Fetched)> {
+/// result is held for at least `MIN_LOADING`. `reuse` false always runs the CLI
+/// instead of reusing a fresh stored success.
+pub fn spawn_fetch_shared(
+    profiles: Vec<Profile>,
+    store: PathBuf,
+    reuse: bool,
+) -> Receiver<(String, Fetched)> {
     let (tx, rx) = mpsc::channel();
     let requested = now_ms();
     for profile in profiles {
@@ -265,7 +270,7 @@ pub fn spawn_fetch_shared(profiles: Vec<Profile>, store: PathBuf) -> Receiver<(S
         let store = store.clone();
         thread::spawn(move || {
             let started = Instant::now();
-            let res = shared::fetch_shared(&profile, &store, requested);
+            let res = shared::fetch_shared(&profile, &store, requested, reuse);
             if let Some(rem) = MIN_LOADING.checked_sub(started.elapsed()) {
                 thread::sleep(rem);
             }
@@ -415,11 +420,8 @@ fn agy_logged_in() -> Option<bool> {
 
 /// `codex login status`: returns exit code 0 if logged in, 1 if logged out. Returns None on execution failure.
 fn codex_logged_in(envs: &[(&str, &Path)]) -> Option<bool> {
-    let mut cmd = std::process::Command::new("codex");
+    let mut cmd = crate::probe::agent_command("codex", envs);
     cmd.args(["login", "status"]);
-    for (key, value) in envs {
-        cmd.env(key, value);
-    }
     let out = cmd.output().ok()?;
     Some(out.status.success())
 }

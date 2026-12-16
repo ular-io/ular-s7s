@@ -16,7 +16,7 @@ planning; backlog entries are not implementation authorization.
 | If you change… | Read first |
 | --- | --- |
 | Rename / session-title | [session-title-compat.md](./docs/session-title-compat.md) + [testing.md](./docs/testing.md) |
-| Usage display / parsing / sharing across instances (`src/usage.rs`, `src/usage/`, `src/ui/shared_cache.rs`) | [usage-display.md](./docs/usage-display.md) |
+| Usage display / parsing / sharing across instances / `s7s usage` CLI (`src/usage.rs`, `src/usage/`, `src/usage_cli.rs`, `src/ui/shared_cache.rs`) | [usage-display.md](./docs/usage-display.md) |
 | Profiles / env injection (`CLAUDE_CONFIG_DIR` / `CODEX_HOME`) | [profiles.md](./docs/profiles.md) |
 | Model list / New Session model dropdown | [models.md](./docs/models.md) |
 | Session folder (`Change Folder`, `session change-folder`, resume with a missing folder, `src/session_folder.rs`, `src/session_workspace.rs`, `src/ui/overlays/missing_folder.rs`, `scan::apply_workspace_cwd`) | [session-folder.md](./docs/session-folder.md) + [testing.md](./docs/testing.md) |

@@ -61,7 +61,7 @@ During usage query, resume/new session execution, and Claude rename CLI attempts
 
 It has been empirically confirmed that Antigravity does not have a dedicated variable (2026-07-14, agy 1.1.2 — exhaustive strings check on the binary + boot experiment specifying `ANTIGRAVITY_CONFIG_DIR`, "agy env injection verification" section in [Model Selection](models.md)). Accordingly, **Antigravity is dim and unselectable in the Add Profile form** — the creation of an additional profile with no functionality is blocked outright. Existing Antigravity profiles stay editable but keep their agent type (see [Agent Type Lock](#agent-type-lock)).
 
-**It is not injected for the default path profile** (`Profile::env_var()` returns None).
+**It is not injected for the default path profile** (`Profile::env_var()` returns None). Usage/model probes still remove an inherited `CLAUDE_CONFIG_DIR`/`CODEX_HOME` for every profile, so a default-path probe never reads another profile's account ([usage-display.md](usage-display.md)); resume/new-session launches do not remove them.
 Reasons confirmed empirically:
 
 - The core state file `.claude.json` of Claude Code (onboarding/account/folder trust) is located at **`~/.claude.json` (home root)** when the env is not set, and at **`<dir>/.claude.json`** when `CLAUDE_CONFIG_DIR` is set.

@@ -4,7 +4,7 @@
 use crate::ui::{App, Screen, UiMode};
 use crate::{
     agent_status, config, demo, handoff, model, models, profile, resume, scan, scratch,
-    session_cli, session_context, ui, usage,
+    session_cli, session_context, ui, usage, usage_cli,
 };
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -51,8 +51,8 @@ DIR:      `s7s <dir>` starts the TUI with the New Session dialog already open on
           that folder (OK focused). The path is resolved against the current
           directory and must be an existing directory — unlike a bare name typed
           into the dialog, it is never resolved under ~/.config/s7s/projects.
-          A folder whose name collides with a subcommand (session/demo/version/
-          help) needs a path form: `s7s ./demo` or `s7s -- demo`.
+          A folder whose name collides with a subcommand (session/usage/demo/
+          version/help) needs a path form: `s7s ./demo` or `s7s -- demo`.
 
 PROFILES: ~/.config/s7s/profiles.json (builtin Claude/Antigravity/Codex + user-defined)
   Claude/Codex profiles support multiple subscriptions via CLAUDE_CONFIG_DIR/CODEX_HOME
@@ -67,13 +67,17 @@ SESSION:   `s7s session search <query>` lists matching sessions and
            title; `s7s session change-folder <id> --to <dir>` changes the next
            resume folder; `s7s session delete <id> --yes` removes a session for good.
            `s7s session handoff --title <t>` parks a task in a new session to pick
-           up later. Run `s7s session --help` or `s7s session <cmd> --help`."
+           up later. Run `s7s session --help` or `s7s session <cmd> --help`.
+
+USAGE:     `s7s usage` refreshes and prints remaining 5h/weekly usage of active
+           profiles (`--agent`, `--profile`, `--all`; `--cached` reads stored
+           values only, `--json` for scripts). Run `s7s usage --help`."
 )]
 struct Cli {
     #[command(subcommand)]
     command: Option<CliCommand>,
     /// Open the New Session dialog on this folder at startup (existing directory)
-    // Subcommand names win over this positional: a folder named `session`/`demo`/
+    // Subcommand names win over this positional: a folder named `session`/`usage`/`demo`/
     // `version`/`help` needs a path form (`./demo`) or must follow `--`.
     #[arg(
         value_name = "DIR",
@@ -115,6 +119,8 @@ impl Cli {
 enum CliCommand {
     /// Query and manage previous sessions: search/list, show, rename, change-folder, delete, handoff
     Session(session_cli::SessionArgs),
+    /// Refresh and print remaining usage per profile (all, or by agent/profile)
+    Usage(usage_cli::UsageArgs),
     /// Run s7s in demo mode using mock English sessions (disposable sandbox under the OS cache dir)
     Demo,
     /// Print version
@@ -163,6 +169,9 @@ pub fn run() -> Result<()> {
     // Session CLI mode: no TUI, no scan spinner; context to stdout, errors to stderr.
     if let Some(CliCommand::Session(args)) = &cli.command {
         std::process::exit(session_cli::run(args));
+    }
+    if let Some(CliCommand::Usage(args)) = &cli.command {
+        std::process::exit(usage_cli::run(args));
     }
 
     let rebuild_cache = cli.rebuild_cache;

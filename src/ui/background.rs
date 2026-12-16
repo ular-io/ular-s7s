@@ -107,7 +107,7 @@ impl BackgroundState {
             self.usage_queried = false;
         }
         self.usage_rxs
-            .push(usage::spawn_fetch_shared(targets, store));
+            .push(usage::spawn_fetch_shared(targets, store, true));
     }
 
     /// Whether the usage results since queries last went idle included a real
@@ -293,6 +293,7 @@ mod tests {
             let fetched = crate::usage::Fetched {
                 entry,
                 origin: crate::usage::Origin::Probed,
+                error: None,
             };
             tx.send(("profile".into(), fetched)).unwrap();
             drop(tx);
