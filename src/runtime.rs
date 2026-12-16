@@ -255,7 +255,6 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
 
-    // --print: Print session list only without TUI (for debugging/scripts).
     if cli.print {
         for s in &result.sessions {
             println!(

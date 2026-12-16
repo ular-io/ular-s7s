@@ -179,7 +179,6 @@ pub(crate) fn drive_screen(
     let mut trust_shown_at: Option<Instant> = None;
 
     let result = loop {
-        // Receives screen updates (200ms polling).
         if let Ok(chunk) = brx.recv_timeout(Duration::from_millis(200)) {
             parser.process(&chunk);
             while let Ok(chunk) = brx.try_recv() {

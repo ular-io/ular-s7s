@@ -107,11 +107,7 @@ pub fn run(args: &UsageArgs) -> i32 {
     } else {
         print!("{}", to_table(&rows, now));
     }
-    if rows.iter().any(|r| is_problem(outcome(r))) {
-        1
-    } else {
-        0
-    }
+    i32::from(rows.iter().any(|r| is_problem(outcome(r))))
 }
 
 /// Profiles the arguments select, in profile-store order.
@@ -200,9 +196,7 @@ fn to_table(rows: &[Row], now: i64) -> String {
     let name_w = rows
         .iter()
         .map(|r| r.profile.name.chars().count())
-        .chain([7])
-        .max()
-        .unwrap_or(7);
+        .fold(7, usize::max);
     let mut out = format!(
         "{:<name_w$}  {:<11}  {:<12}  {:<12}  {:<9}  STATUS\n",
         "PROFILE", "AGENT", "5H(LEFT)", "1W(LEFT)", "UPDATED"
@@ -213,20 +207,14 @@ fn to_table(rows: &[Row], now: i64) -> String {
             Some(w) => window_text(w, weekly, success.map(|s| s.at_ms), now).0,
             None => "--%".to_string(),
         };
-        let (current, weekly) = match success {
-            Some(s) => (
-                cell(s.snapshot.current, false),
-                cell(s.snapshot.weekly, true),
-            ),
-            None => ("--%".to_string(), "--%".to_string()),
-        };
+        let snapshot = success.map(|s| s.snapshot).unwrap_or_default();
         let updated = success.map_or("-".to_string(), |s| age_label(s.at_ms, now));
         out.push_str(&format!(
             "{:<name_w$}  {:<11}  {:<12}  {:<12}  {:<9}  {}\n",
             row.profile.name,
             row.profile.agent.label(),
-            current,
-            weekly,
+            cell(snapshot.current, false),
+            cell(snapshot.weekly, true),
             updated,
             status_label(outcome(row)),
         ));
