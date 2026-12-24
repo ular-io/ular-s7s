@@ -66,18 +66,27 @@ pub(super) fn agy_default_model(path: &Path) -> Option<String> {
     v.get("model")?.as_str().map(str::to_string)
 }
 
-/// Maps a legacy display-name setting to the slug emitted alongside it by current agy.
-/// Unknown values stay unchanged so the dialog can block them as missing.
+/// Maps a display-name setting to its slug, by the display name `agy models` emits or else by
+/// spelling the name as a slug: agy 1.6.3 stored `Gemini 4 Neon (High)` while listing
+/// `gemini-4-neon-high` as `Gemini Neon (High)`. Unknown values stay unchanged so the dialog can
+/// block them as missing.
 pub(super) fn normalize_agy_model_value(
     configured: Option<String>,
     models: &[ModelEntry],
 ) -> Option<String> {
     let configured = configured?;
+    let slug = configured
+        .to_ascii_lowercase()
+        .replace(['(', ')'], "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("-");
     models
         .iter()
         .find(|model| {
             model.value == configured || (!model.note.is_empty() && model.note == configured)
         })
+        .or_else(|| models.iter().find(|model| model.value == slug))
         .map(|model| model.value.clone())
         .or(Some(configured))
 }

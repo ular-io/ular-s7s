@@ -54,8 +54,14 @@ fn claude_model_value_handles_pinned_versions_and_legacy_aliases() {
         claude_model_value("Opus 4.8").as_deref(),
         Some("claude-opus-4-8")
     );
-    // Unknown versions and qualifiers are not guessed.
-    assert_eq!(claude_model_value("Opus 5.6"), None);
+    // A version the code has never seen still maps by the ID rule.
+    assert_eq!(
+        claude_model_value("Sonnet 6").as_deref(),
+        Some("claude-sonnet-6")
+    );
+    // Unknown families and qualifiers are not guessed.
+    assert_eq!(claude_model_value("Mythos 5"), None);
+    assert_eq!(claude_model_value("Opus 5."), None);
     assert_eq!(claude_model_value("Opus (Preview)"), None);
     assert_eq!(claude_model_value("(1M context)"), None);
 }
@@ -209,6 +215,31 @@ fn parse_claude_2_1_312_picker_with_haiku_5_5() {
 }
 
 #[test]
+fn parse_claude_2_1_358_picker_with_5_6_models() {
+    let screen = "\
+  Select model
+
+    1.  Default (recommended)  Opus 5.6 · For complex work and everyday tasks
+    2.  Opus 5.6               For complex work and everyday tasks
+    3.  Fable 5.2              For your toughest challenges
+  ❯ 4.  Sonnet 5.6 ✔           Most efficient for simpler tasks
+    5.  Haiku 5.5              Fastest for quick answers
+";
+    let (models, default_model) = parse_claude_model_screen(screen).unwrap();
+    let values: Vec<&str> = models.iter().map(|m| m.value.as_str()).collect();
+    assert_eq!(
+        values,
+        [
+            "claude-opus-5-6",
+            "claude-fable-5-2",
+            "claude-sonnet-5-6",
+            "claude-haiku-5-5"
+        ]
+    );
+    assert_eq!(default_model.as_deref(), Some("claude-sonnet-5-6"));
+}
+
+#[test]
 fn claude_picker_rejects_incomplete_or_unknown_catalogs() {
     let first = "\
   Select model
@@ -233,7 +264,7 @@ fn claude_picker_rejects_incomplete_or_unknown_catalogs() {
     assert_eq!(parse_claude_model_screen(&complete).unwrap().0.len(), 3);
 
     let unknown = first
-        .replace("Sonnet 5", "Sonnet 5.1")
+        .replace("Sonnet 5", "Mythos 5")
         .replace("     … +1 model", "");
     assert!(parse_claude_model_screen(&unknown).is_none());
 }

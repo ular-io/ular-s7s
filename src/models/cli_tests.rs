@@ -61,6 +61,19 @@ fn normalize_agy_default_maps_legacy_display_name_to_slug() {
 }
 
 #[test]
+fn normalize_agy_default_spells_an_unlisted_display_name_as_a_slug() {
+    let models = parse_agy_models("gemini-4-neon-high\tGemini Neon (High)\n");
+    assert_eq!(
+        normalize_agy_model_value(Some("Gemini 4 Neon (High)".to_string()), &models).as_deref(),
+        Some("gemini-4-neon-high")
+    );
+    assert_eq!(
+        normalize_agy_model_value(Some("Gemini 4 Neon (Max)".to_string()), &models).as_deref(),
+        Some("Gemini 4 Neon (Max)")
+    );
+}
+
+#[test]
 fn codex_default_model_reads_top_level_key_only() {
     let dir = std::env::temp_dir().join(format!("ular-models-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

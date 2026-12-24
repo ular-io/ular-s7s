@@ -226,8 +226,8 @@ pub(super) fn parse_claude_model_screen(text: &str) -> Option<(Vec<ModelEntry>, 
 /// the `model` key `/model` writes to settings.json).
 ///
 /// Versioned picker names must use pinned IDs. A family alias such as `opus` could resolve to a
-/// newer version while an older `Opus 5.5` row still appears in the picker. An unknown name
-/// makes the query fail rather than caching a partial list (see docs/models.md).
+/// newer version while an older `Opus 5.5` row still appears in the picker. An unknown family
+/// or qualifier makes the query fail rather than caching a partial list (see docs/models.md).
 pub(super) fn claude_model_value(name: &str) -> Option<String> {
     const LONG_CONTEXT: &str = "(1m context)";
     let lower = name.to_ascii_lowercase();
@@ -235,28 +235,18 @@ pub(super) fn claude_model_value(name: &str) -> Option<String> {
         Some(head) => (head.trim_end(), true),
         None => (lower.as_str(), false),
     };
-    let value = match base {
-        "opus 5.5" => "claude-opus-5-5",
-        "fable 5.2" => "claude-fable-5-2",
-        "fable 5.1" => "claude-fable-5-1",
-        "sonnet 5.5" => "claude-sonnet-5-5",
-        "haiku 5.5" => "claude-haiku-5-5",
-        "sonnet 5" => "claude-sonnet-5",
-        "haiku 4.5" => "claude-haiku-4-5-20251001",
-        "opus 5" => "claude-opus-5",
-        "fable 5" => "claude-fable-5",
-        "opus 4.8" => "claude-opus-4-8",
-        "opus 4.7" => "claude-opus-4-7",
-        "opus 4.6" => "claude-opus-4-6",
-        "sonnet 4.6" => "claude-sonnet-4-6",
-        _ if !base.is_empty()
-            && base.bytes().all(|b| {
-                b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-'
-            }) =>
-        {
-            base
-        }
-        _ => return None,
+    let value = if base == "haiku 4.5" {
+        "claude-haiku-4-5-20251001".to_string()
+    } else if let Some(id) = pinned_model_id(base) {
+        id
+    } else if !base.is_empty()
+        && base
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-')
+    {
+        base.to_string()
+    } else {
+        return None;
     };
     Some(if long_context {
         // The qualifier has a documented alias for the current Opus model. Do not invent
@@ -267,6 +257,15 @@ pub(super) fn claude_model_value(name: &str) -> Option<String> {
             return None;
         }
     } else {
-        value.to_string()
+        value
     })
+}
+
+/// `opus 5.6` -> `claude-opus-5-6`: the ID form of every model since 4.6, so a new version of a
+/// known family needs no release. Haiku 4.5 is the dated exception handled by the caller.
+fn pinned_model_id(name: &str) -> Option<String> {
+    let (family, version) = name.split_once(' ')?;
+    let numeric = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    (matches!(family, "fable" | "opus" | "sonnet" | "haiku") && version.split('.').all(numeric))
+        .then(|| format!("claude-{family}-{}", version.replace('.', "-")))
 }

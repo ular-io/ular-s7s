@@ -32,7 +32,9 @@ coordinates probes, and `src/resume.rs::with_model_flag` injects the command.
   `gemini-3.6-flash-high<TAB>Gemini 3.6 Flash (High)`.
 - The slug is the `--model` value and primary dropdown label; the display name is the dimmed note.
 - Older display-name-only rows remain valid for compatibility with earlier CLI versions.
-- A legacy display-name value in `settings.json` is mapped to the slug whose display name matches.
+- A display-name value in `settings.json` is mapped to the slug whose display name matches, else
+  to the slug it spells (lowercased, parentheses dropped, spaces to `-`). agy 1.6.3 needed the
+  second rule: it stored `Gemini 4 Neon (High)` but listed `gemini-4-neon-high` as `Gemini Neon (High)`.
   Truly unknown configured values remain unchanged and therefore use the existing missing-model guard.
 - A tab must never survive in `ModelEntry.value`, `label`, or `note`. `unicode-width` assigns a tab
   zero width while terminals advance it to the next tab stop; measuring the row as zero-width and
@@ -52,12 +54,14 @@ The `Haiku 4.5` row maps to the dated ID `claude-haiku-4-5-20251001`. Check the 
 [Claude Code model configuration](https://code.claude.com/docs/en/model-config) and
 [Anthropic model IDs](https://platform.claude.com/docs/en/models/overview).
 
-- Known versioned rows map to documented IDs. Bare aliases and the legacy `Opus (1M context)`
-  row remain supported for older Claude versions.
-- An unknown version or qualifier (for example `Opus 5.6` or `Opus (Preview)`) makes the whole
+- `fable` / `opus` / `sonnet` / `haiku` followed by a numeric version map by rule to
+  `claude-<family>-<major>[-<minor>]`, so a new version of a known family (2.1.358 added
+  `Opus 5.6` and `Sonnet 5.6`) needs no s7s release. `Haiku 4.5` is the dated exception.
+  Bare aliases and the legacy `Opus (1M context)` row remain supported for older Claude versions.
+- An unknown family or qualifier (for example `Mythos 5` or `Opus (Preview)`) makes the whole
   query `Unavailable`, so a partial model list is never cached. With no cached Claude entry the
   dialog then shows only the four built-in aliases, so users lose version selection until the
-  new row is mapped and released. A stale row labeled `Custom model`
+  new row is handled and released. A stale row labeled `Custom model`
   is the exception: it is not an offered model and is omitted from the list.
 - The picker shows ten rows and `… +N model` for hidden rows. The probe collects screens until
   it has seen the reported number of distinct rows. If capture stops early, parsing fails.
@@ -74,10 +78,11 @@ the collapsed `▸ More models` row itself; any screen it cannot read gets Down 
 Enter. When verifying a change here, copy `settings.json` before `--model-probe` and diff it after.
 - Rows collapsing to an already-seen value are folded into the first. A stale `Custom model` row
   can duplicate a canonical row; the checked (✔) state is retained.
-- **Re-verify on every claude upgrade**: a new versioned row requires a documented ID mapping.
-  `--model-probe` reports `Unavailable` for unknown or missing rows; update the map and fixture
-  before release. Existing cache remains available after a failed query, so the probe result is
-  the required drift check.
+- **Re-verify on every claude upgrade**: a new family or qualifier requires parser support, and
+  the ID rule must still match
+  [Anthropic model IDs](https://platform.claude.com/docs/en/models/overview).
+  `--model-probe` reports `Unavailable` for unknown or missing rows. Existing cache remains
+  available after a failed query, so the probe result is the required drift check.
 
 ## CLI Does Not Validate Model Names (Observed)
 
@@ -152,7 +157,7 @@ mkdir -p /tmp/dump && ULAR_USAGE_DUMP=/tmp/dump ./target/release/s7s --model-pro
   that omits a row from the real picker, even if the TUI still shows cached models.
 - For codex, compare with `codex debug models` output (visibility=list), and for agy, with `agy models` output.
 - Since CLIs do not filter out invalid model names, the final verification is to actually launch a session once with the value from the probe result and check the active model notation in the banner/status bar.
-- The claude screen fixtures in unit tests (`src/models/claude_tests.rs`) cover 2.1.220, 2.1.283, 2.1.284, 2.1.312, and 2.1.328 captures. If the screen format changes, update the fixtures as well.
+- The claude screen fixtures in unit tests (`src/models/claude_tests.rs`) cover 2.1.220, 2.1.283, 2.1.284, 2.1.312, 2.1.328, and 2.1.358 captures. If the screen format changes, update the fixtures as well.
 
 ## New Session with Context and Model Selection
 
