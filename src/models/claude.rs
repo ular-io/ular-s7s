@@ -235,18 +235,17 @@ pub(super) fn claude_model_value(name: &str) -> Option<String> {
         Some(head) => (head.trim_end(), true),
         None => (lower.as_str(), false),
     };
-    let value = if base == "haiku 4.5" {
-        "claude-haiku-4-5-20251001".to_string()
-    } else if let Some(id) = pinned_model_id(base) {
-        id
-    } else if !base.is_empty()
-        && base
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-')
-    {
-        base.to_string()
-    } else {
-        return None;
+    let value = match pinned_model_id(base) {
+        _ if base == "haiku 4.5" => "claude-haiku-4-5-20251001".to_string(),
+        Some(id) => id,
+        None if !base.is_empty()
+            && base.bytes().all(|b| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-'
+            }) =>
+        {
+            base.to_string()
+        }
+        None => return None,
     };
     Some(if long_context {
         // The qualifier has a documented alias for the current Opus model. Do not invent

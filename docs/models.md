@@ -50,7 +50,7 @@ a different version after a CLI upgrade. 2.1.284 added `Sonnet 5.5` (`claude-son
 added `Haiku 5.5` (`claude-haiku-5-5`), and before it was mapped every 2.1.312 query failed as
 `failed to parse /model screen`. 2.1.328 replaced `Fable 5.1` on the first screen with `Fable 5.2`
 (`claude-fable-5-2`) and moved `Fable 5.1` into `More models`.
-The `Haiku 4.5` row maps to the dated ID `claude-haiku-4-5-20251001`. Check the ID map against
+The `Haiku 4.5` row maps to the dated ID `claude-haiku-4-5-20251001`. Check the ID rule against
 [Claude Code model configuration](https://code.claude.com/docs/en/model-config) and
 [Anthropic model IDs](https://platform.claude.com/docs/en/models/overview).
 
